@@ -11,6 +11,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraftforge.common.util.Constants;
 
+import jcm2606.thaumicmachina.core.crafting.infusion.EnhancedRecipeInfusionWandAugmentation;
 import jcm2606.thaumicmachina.core.crafting.infusion.RecipeInfusionWandAugmentation;
 import jcm2606.thaumicmachina.core.helper.NBTHelper;
 import jcm2606.thaumicmachina.core.implement.IAugmentationWand;
@@ -21,10 +22,24 @@ public class WandHelper {
 
     public static final HashMap<String, IAugmentationWand> augmentationMap = new HashMap<>();
     public static final List<String> augmentationIDs = new ArrayList<>();
+    private static final boolean HAS_ENHANCED_INFUSION_RECIPE = hasEnhancedInfusionRecipe();
+
+    private static boolean hasEnhancedInfusionRecipe() {
+        try {
+            Class.forName(
+                "net.glease.tc4tweak.api.infusionrecipe.EnhancedInfusionRecipe",
+                false,
+                WandHelper.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
 
     public static void registerAugmentation(IAugmentationWand augmentation) {
-        augmentationMap.putIfAbsent(augmentation.getID(), augmentation);
-        augmentationIDs.add(augmentation.getID());
+        if (augmentationMap.putIfAbsent(augmentation.getID(), augmentation) == null) {
+            augmentationIDs.add(augmentation.getID());
+        }
 
         if (augmentation.getAliasID() != null) {
             augmentationMap.putIfAbsent(augmentation.getAliasID(), augmentation);
@@ -32,6 +47,9 @@ public class WandHelper {
     }
 
     public static InfusionRecipe buildInfusionRecipe(IAugmentationWand augmentation, boolean isResearchRecipe) {
+        if (HAS_ENHANCED_INFUSION_RECIPE) {
+            return EnhancedRecipeInfusionWandAugmentation.create(augmentation, isResearchRecipe);
+        }
         return new RecipeInfusionWandAugmentation(augmentation, isResearchRecipe);
     }
 
