@@ -10,7 +10,6 @@ import net.minecraft.item.ItemStack;
 import jcm2606.thaumicmachina.block.BlockNodeTransmodifier;
 import jcm2606.thaumicmachina.block.metaphysical.BlockMetaphysicalBrick;
 import jcm2606.thaumicmachina.block.metaphysical.BlockMetaphysicalRose;
-import jcm2606.thaumicmachina.core.crafting.infusion.RecipeInfusionWandAugmentation;
 import jcm2606.thaumicmachina.core.implement.IAugmentationWand;
 import jcm2606.thaumicmachina.item.node.ItemNodeAugmentation;
 import jcm2606.thaumicmachina.item.wand.ItemWandAugmentationCore;
@@ -19,6 +18,7 @@ import jcm2606.thaumicmachina.wand.WandHelper;
 import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
+import thaumcraft.api.crafting.InfusionRecipe;
 import thaumcraft.api.wands.WandRod;
 import thaumcraft.common.config.ConfigItems;
 import thaumcraft.common.config.ConfigResearch;
@@ -49,13 +49,16 @@ public class TMObjects {
     }
 
     private static void loadInfusionRecipes() {
-        for (IAugmentationWand augmentation : WandHelper.augmentationMap.values()) {
-            RecipeInfusionWandAugmentation recipe = (RecipeInfusionWandAugmentation) WandHelper
-                .buildInfusionRecipe(augmentation, false);
+        for (String id : WandHelper.augmentationIDs) {
+            IAugmentationWand augmentation = WandHelper.augmentationMap.get(id);
+            if (augmentation == null) {
+                continue;
+            }
+            InfusionRecipe recipe = WandHelper.buildInfusionRecipe(augmentation, false);
             // noinspection unchecked
             ThaumcraftApi.getCraftingRecipes()
                 .add(recipe);
-            recipe = (RecipeInfusionWandAugmentation) WandHelper.buildInfusionRecipe(augmentation, true);
+            recipe = WandHelper.buildInfusionRecipe(augmentation, true);
             ConfigResearch.recipes.put(augmentation.getRecipeName(), recipe);
         }
     }
