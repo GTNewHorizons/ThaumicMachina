@@ -1,6 +1,10 @@
 package jcm2606.thaumicmachina.mixins.late.thaumcraft.common.items.wands;
 
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.DamageSource;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,11 +17,14 @@ import com.llamalad7.mixinextras.sugar.Local;
 
 import jcm2606.thaumicmachina.wand.WandHelper;
 import jcm2606.thaumicmachina.wand.augmentation.AugmentationChargeBuffer;
+import jcm2606.thaumicmachina.wand.augmentation.AugmentationContactDischarge;
 import jcm2606.thaumicmachina.wand.augmentation.AugmentationVisChannel;
+import thaumcraft.api.aspects.Aspect;
+import thaumcraft.api.aspects.AspectList;
 import thaumcraft.common.items.wands.ItemWandCasting;
 
 @Mixin(value = ItemWandCasting.class, remap = false)
-public class MixinItemWandCasting_Augmentations {
+public abstract class MixinItemWandCasting_Augmentations extends Item {
 
     /**
      * @author koolkrafter5
@@ -64,5 +71,35 @@ public class MixinItemWandCasting_Augmentations {
     @WrapMethod(method = "hasRunes")
     public boolean hasRunes(ItemStack stack, Operation<Boolean> original) {
         return original.call(stack) || WandHelper.hasAugmentations(stack);
+    }
+
+    @Override
+    public boolean hitEntity(ItemStack stack, EntityLivingBase target, EntityLivingBase attacker) {
+        boolean result = super.hitEntity(stack, target, attacker);
+        if (attacker.worldObj.isRemote || !(attacker instanceof EntityPlayer player)
+            || !WandHelper.hasAugmentation(stack, AugmentationContactDischarge.INSTANCE)) {
+            return result;
+        }
+
+        ItemWandCasting wand = (ItemWandCasting) (Object) this;
+        AspectList aspectList = wand.getAllVis(stack);
+        for (Aspect aspect : aspectList.getAspects()) {
+            if (aspectList.getAmount(aspect) <= 15) return result;
+        }
+        int prevHurtResistantTime = target.hurtResistantTime;
+        boolean dealt;
+        try {
+            target.hurtResistantTime = 0;
+            dealt = target.attackEntityFrom(DamageSource.magic, 4.0f);
+        } finally {
+            target.hurtResistantTime = prevHurtResistantTime;
+        }
+        if (dealt) {
+            for (Aspect aspect : aspectList.getAspects()) {
+                wand.consumeVis(stack, player, aspect, 15, false);
+            }
+            player.worldObj.playSoundAtEntity(player, "thaumcraft:zap", 1.0f, 1.1f);
+        }
+        return result;
     }
 }
