@@ -83,26 +83,22 @@ public abstract class MixinItemWandCasting_Augmentations extends Item {
 
         ItemWandCasting wand = (ItemWandCasting) (Object) this;
         AspectList aspectList = wand.getAllVis(stack);
-        int aspectCount = 0;
         for (Aspect aspect : aspectList.getAspects()) {
-            if (aspectList.getAmount(aspect) <= 15) continue;
-            ++aspectCount;
+            if (aspectList.getAmount(aspect) <= 15) return result;
         }
-        if (aspectCount >= 6) {
-            int prevHurtResistantTime = target.hurtResistantTime;
-            boolean dealt;
-            try {
-                target.hurtResistantTime = 0;
-                dealt = target.attackEntityFrom(DamageSource.magic, 4.0f);
-            } finally {
-                target.hurtResistantTime = prevHurtResistantTime;
+        int prevHurtResistantTime = target.hurtResistantTime;
+        boolean dealt;
+        try {
+            target.hurtResistantTime = 0;
+            dealt = target.attackEntityFrom(DamageSource.magic, 4.0f);
+        } finally {
+            target.hurtResistantTime = prevHurtResistantTime;
+        }
+        if (dealt) {
+            for (Aspect aspect : aspectList.getAspects()) {
+                wand.consumeVis(stack, player, aspect, 15, false);
             }
-            if (dealt) {
-                for (Aspect aspect : aspectList.getAspects()) {
-                    wand.consumeVis(stack, player, aspect, 15, false);
-                }
-                player.worldObj.playSoundAtEntity(player, "thaumcraft:zap", 1.0f, 1.1f);
-            }
+            player.worldObj.playSoundAtEntity(player, "thaumcraft:zap", 1.0f, 1.1f);
         }
         return result;
     }
