@@ -2,15 +2,12 @@
 package jcm2606.thaumicmachina.core.event;
 
 import net.minecraft.block.Block;
-import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent;
 
@@ -20,7 +17,6 @@ import jcm2606.thaumicmachina.core.helper.BlockHelper;
 import jcm2606.thaumicmachina.wand.WandHelper;
 import jcm2606.thaumicmachina.wand.augmentation.AugmentationTaintCapping;
 import thaumcraft.api.aspects.Aspect;
-import thaumcraft.api.aspects.AspectList;
 import thaumcraft.common.Thaumcraft;
 import thaumcraft.common.blocks.BlockFluxGas;
 import thaumcraft.common.blocks.BlockFluxGoo;
@@ -64,7 +60,8 @@ public class PlayerEventHandler {
             }
         }
         if (event.action == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && stack != null
-            && stack.getItem() instanceof ItemWandCasting) {
+            && stack.getItem() instanceof ItemWandCasting
+            && WandHelper.hasAugmentation(stack, AugmentationTaintCapping.INSTANCE)) {
             for (int i = -2; i < 2; ++i) {
                 for (int j = -2; j < 2; ++j) {
                     for (int k = -2; k < 2; ++k) {
@@ -120,30 +117,6 @@ public class PlayerEventHandler {
                     player.worldObj.setBlock(x, y, z, Blocks.air);
                 }
             }
-        }
-    }
-
-    @SubscribeEvent
-    public void onAttackEntity(AttackEntityEvent event) {
-        if (!(event.target instanceof EntityLivingBase target)) {
-            return;
-        }
-        ItemStack stack = event.entityPlayer.getCurrentEquippedItem();
-        if (stack == null || !(stack.getItem() instanceof ItemWandCasting wand)) {
-            return;
-        }
-        AspectList aspectList = wand.getAllVis(stack);
-        int aspectCount = 0;
-        for (Aspect aspect : aspectList.getAspects()) {
-            if (aspectList.getAmount(aspect) <= 15) continue;
-            ++aspectCount;
-        }
-        if (aspectCount >= 6) {
-            target.attackEntityFrom(DamageSource.magic, 4.0f);
-            for (Aspect aspect : aspectList.getAspects()) {
-                wand.consumeVis(stack, event.entityPlayer, aspect, 15, false);
-            }
-            event.entityPlayer.worldObj.playSoundAtEntity(event.entityPlayer, "thaumcraft:zap", 1.0f, 1.1f);
         }
     }
 }
