@@ -39,7 +39,7 @@ public class RecipeInfusionWandAugmentation extends InfusionRecipe {
         this.isResearchRecipe = isResearchRecipe;
     }
 
-    private static ItemStack buildStackIfResearch(IAugmentationWand augmentation, boolean research) {
+    static ItemStack buildStackIfResearch(IAugmentationWand augmentation, boolean research) {
         ItemStack stack = new ItemStack(ConfigItems.itemWandCasting, 1, Short.MAX_VALUE);
         IAugmentationWand[] prereqs = augmentation.getPrerequisiteAugmentations();
         if (research && prereqs != null) {
@@ -50,38 +50,38 @@ public class RecipeInfusionWandAugmentation extends InfusionRecipe {
 
     @Override
     public boolean matches(ArrayList<ItemStack> input, ItemStack central, World world, EntityPlayer player) {
-        if (this.getRecipeInput() == null) {
+        return matchesAugmentation(this, this.augmentation, input, central, world, player);
+    }
+
+    static boolean matchesAugmentation(InfusionRecipe recipe, IAugmentationWand augmentation,
+        ArrayList<ItemStack> input, ItemStack central, World world, EntityPlayer player) {
+        if (recipe.getRecipeInput() == null || central == null) {
             return false;
         }
-        if (!this.research.isEmpty()
-            && !ThaumcraftApiHelper.isResearchComplete(player.getCommandSenderName(), this.research)) {
+        String research = recipe.getResearch();
+        if (!research.isEmpty() && !ThaumcraftApiHelper.isResearchComplete(player.getCommandSenderName(), research)) {
             return false;
         }
-        if (WandHelper.hasAugmentation(central, this.augmentation)) {
+        if (!(central.getItem() instanceof ItemWandCasting)) {
             return false;
         }
-        if (this.augmentation.getPrerequisiteAugmentations() != null) {
-            for (IAugmentationWand augmentation_ : this.augmentation.getPrerequisiteAugmentations()) {
+        if (WandHelper.hasAugmentation(central, augmentation)) {
+            return false;
+        }
+        if (augmentation.getPrerequisiteAugmentations() != null) {
+            for (IAugmentationWand augmentation_ : augmentation.getPrerequisiteAugmentations()) {
                 if (WandHelper.hasAugmentation(central, augmentation_)) continue;
                 return false;
             }
-        }
-        if (!(this.getRecipeInput()
-            .getItem() instanceof ItemWandCasting)) {
-            return false;
         }
         ArrayList<ItemStack> items = new ArrayList<>();
         for (ItemStack is : input) {
             items.add(is.copy());
         }
-        outer: for (ItemStack comp : this.getComponents()) {
+        outer: for (ItemStack comp : recipe.getComponents()) {
             for (int a = 0; a < items.size(); a++) {
-                ItemStack item = items.get(a)
-                    .copy();
-                if (comp.getItemDamage() == Short.MAX_VALUE) {
-                    item.setItemDamage(Short.MAX_VALUE);
-                }
-                if (areItemStacksEqualCustom(item, comp, false)) {
+                ItemStack item = items.get(a);
+                if (areItemStacksEqualExact(item, comp)) {
                     items.remove(a);
                     continue outer;
                 }
@@ -91,7 +91,7 @@ public class RecipeInfusionWandAugmentation extends InfusionRecipe {
         return items.isEmpty();
     }
 
-    private static ItemStack[] getComponents(ItemStack[] augmentationComponents) {
+    static ItemStack[] getComponents(ItemStack[] augmentationComponents) {
         ArrayList<ItemStack> componentsList = new ArrayList<>();
         componentsList.add(new ItemStack(TMObjects.wandAugmentationCore));
         componentsList.add(new ItemStack(ConfigItems.itemResource, 1, 14));
@@ -106,36 +106,29 @@ public class RecipeInfusionWandAugmentation extends InfusionRecipe {
 
     @Override
     public ItemStack getRecipeOutput(ItemStack inputStack) {
+        return buildAugmentedOutput(this.augmentation, inputStack);
+    }
+
+    static ItemStack buildAugmentedOutput(IAugmentationWand augmentation, ItemStack inputStack) {
         ItemStack stack = inputStack.copy();
         NBTTagCompound compound = NBTHelper.getCompoundFor(stack);
         NBTTagList list = compound.getTagList("Augmentations", Constants.NBT.TAG_STRING);
-        list.appendTag(new NBTTagString(this.augmentation.getID()));
+        list.appendTag(new NBTTagString(augmentation.getID()));
         compound.setTag("Augmentations", list);
         return stack;
     }
 
-    private static boolean areItemStacksEqualCustom(ItemStack stack0, ItemStack stack1, boolean fuzzy) {
-        if (stack0 == null && stack1 != null || stack0 != null && stack1 == null) {
+    private static boolean areItemStacksEqualExact(ItemStack inputItem, ItemStack component) {
+        if (inputItem == null || component == null) {
+            return inputItem == component;
+        }
+        if (inputItem.getItem() != component.getItem()) {
             return false;
         }
-        if (stack0 == null) {
-            return true;
-        }
-        if (!ThaumcraftApiHelper.areItemStackTagsEqualForCrafting(stack0, stack1)) {
+        int componentDamage = component.getItemDamage();
+        if (componentDamage != OreDictionary.WILDCARD_VALUE && inputItem.getItemDamage() != componentDamage) {
             return false;
         }
-        for (int oreID : OreDictionary.getOreIDs(stack0)) {
-            String s = OreDictionary.getOreName(oreID);
-            OreDictionary.getOres(s);
-            if (ThaumcraftApiHelper.containsMatch(
-                false,
-                new ItemStack[] { stack1 },
-                OreDictionary.getOres(s)
-                    .toArray(new ItemStack[0]))) {
-                return true;
-            }
-        }
-
-        return stack0.getItem() == stack1.getItem();
+        return ThaumcraftApiHelper.areItemStackTagsEqualForCrafting(inputItem, component);
     }
 }
